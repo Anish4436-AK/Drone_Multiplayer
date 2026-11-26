@@ -85,7 +85,8 @@ public class ObstacleSpawn : MonoBehaviour
 
     void ObstacleSpawnAtS2()
     {
-        float spawnDistanceS2 = ObstacleSpawnDistance * (SessionManager.Instance.S1ObstacleCount);
+        //float spawnDistanceS2 = ObstacleSpawnDistance * (SessionManager.Instance.S1ObstacleCount);
+        float spawnDistanceS2 = 50f;
         for (int i = 0; i < SessionManager.Instance.S2ObstacleCount; i++)
         {
             GameObject Obstacle = Instantiate(obstacle, new Vector3(lanes[UnityEngine.Random.Range(0, lanes.Length)], transform.position.y, transform.position.z + spawnDistanceS2), Quaternion.identity, ObstacleManager);

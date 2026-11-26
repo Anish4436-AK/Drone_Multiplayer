@@ -1,4 +1,5 @@
 using Unity.Netcode;
+using System.Collections;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -10,6 +11,7 @@ public class ConnectionManager : MonoBehaviour
     [Header("LAN Settings")]
     [SerializeField] private ushort port = 7777;
     private int pendingSelectedDrone = -1;
+    private bool isEndingSession = false;
     private bool callbacksRegistered = false;
     private bool waitingForHost = false;
     private bool hasJoinedSession = false;
@@ -241,14 +243,12 @@ public class ConnectionManager : MonoBehaviour
 
 
 
-    private void OnClientDisconnected(ulong clientId)
-    {
+   private void OnClientDisconnected(ulong clientId)
+   {
         Debug.Log($"Client Disconnected: {clientId}");
 
         if (SessionManager.Instance != null)
-        {
             SessionManager.Instance.RemovePlayer(clientId);
-        }
 
         if (NetworkManager.Singleton == null)
             return;
@@ -258,19 +258,38 @@ public class ConnectionManager : MonoBehaviour
 
         bool isHost = NetworkManager.Singleton.IsHost;
 
-        // Only a trainee who successfully joined
-        // should return to Drone Selection.
+        Debug.Log(
+            $"Disconnect Check | LocalClient: {isLocalClient} | " +
+            $"IsHost: {isHost} | HasJoined: {hasJoinedSession} | " +
+            $"ClientID: {clientId} | LocalID: {NetworkManager.Singleton.LocalClientId}");
+
         if (!isHost && isLocalClient && hasJoinedSession)
         {
-            hasJoinedSession = false;
+            Debug.Log("Instructor ended session. Returning trainee to Drone Selection.");
 
-            Debug.Log("Instructor ended the session.");
+            hasJoinedSession = false;
+            waitingForHost = false;
+            pendingSelectedDrone = -1;
 
             SessionManager.Instance.EndSession();
 
-            SceneManager.LoadScene("Main Menu");
+            DroneSelectionManager.OpenDroneSelectionOnLoad = true;
+
+            StartCoroutine(ReturnToDroneSelection());
         }
+   }
+
+    private IEnumerator ReturnToDroneSelection()
+    {
+        while (NetworkManager.Singleton != null &&
+               NetworkManager.Singleton.IsListening)
+        {
+            yield return null;
+        }
+
+        SceneManager.LoadScene("Main Menu");
     }
+
 
     public void EndSessionAndReturn()
     {
@@ -279,23 +298,44 @@ public class ConnectionManager : MonoBehaviour
 
         if (!NetworkManager.Singleton.IsHost)
         {
-            Debug.LogWarning(
-                "Only the instructor can end the session."
-            );
+            Debug.LogWarning("Only the instructor can end the session.");
             return;
         }
 
+        if (isEndingSession)
+            return;
+
+        isEndingSession = true;
+
         Debug.Log("Instructor is ending the session.");
 
-        // Shut down the host.
-        // All connected trainees will be disconnected.
-        NetworkManager.Singleton.Shutdown();
+        StartCoroutine(ShutdownAndReturn());
+    }
 
-        // Clear session data but preserve IsHost.
-        SessionManager.Instance.EndSession();
+    private IEnumerator ShutdownAndReturn()
+    {
+        NetworkManager networkManager = NetworkManager.Singleton;
 
-        // Return instructor to Lobby.
+        // Stop the host and disconnect all trainees.
+        networkManager.Shutdown();
+
+        // Wait until NGO has stopped listening.
+        while (networkManager != null && networkManager.IsListening)
+        {
+            yield return null;
+        }
+
+        Debug.Log("Network session has stopped.");
+
+        // Clear the session data after shutdown.
+        if (SessionManager.Instance != null)
+        {
+            SessionManager.Instance.EndSession();
+        }
+
         SceneManager.LoadScene("Lobby");
+
+        isEndingSession = false;
     }
 
 

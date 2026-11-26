@@ -157,9 +157,15 @@ public class LobbyManager : MonoBehaviour
         }
     }
 
-    public void CreatePanelBack()
+    public void StartPanelBack()
     {
         InstructorCreatePanel.SetActive(true);
         InstructorStartPanel.SetActive(false);
+    }
+
+    public void CreatePanelBack()
+    {
+        SessionManager.Instance.SetHost(false);
+        SceneManager.LoadScene("Main Menu");
     }
 }

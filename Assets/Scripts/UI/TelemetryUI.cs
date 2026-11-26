@@ -7,12 +7,12 @@ public class TelemetryUI : MonoBehaviour
     [SerializeField] private TMP_Text altitudeText;
     [SerializeField] private TMP_Text speedText;
     [SerializeField] private TMP_Text statusText;
+    [SerializeField] private TMP_Text scoreText;
 
     private DroneTelemetry targetDrone;
 
     private void Update()
     {
-        // If no target exists, trainee finds their own drone
         if (targetDrone == null)
         {
             FindLocalDrone();
@@ -34,7 +34,6 @@ public class TelemetryUI : MonoBehaviour
                 targetDrone = drone;
 
                 Debug.Log($"Telemetry connected to: {drone.name}");
-
                 break;
             }
         }
@@ -52,9 +51,10 @@ public class TelemetryUI : MonoBehaviour
             targetDrone.IsArmed()
                 ? "Status: ARMED"
                 : "Status: DISARMED";
+
+        scoreText.text = $"Score: {targetDrone.Score.Value} / {targetDrone.TotalObstacles.Value}";
     }
 
-    // Instructor will call this when changing spectated drone
     public void SetTargetDrone(DroneTelemetry drone)
     {
         targetDrone = drone;

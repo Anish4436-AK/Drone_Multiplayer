@@ -325,8 +325,8 @@ public class DroneMotor: NetworkBehaviour
         float pitchInput = 0f;
         float rollInput = 0f;
 
-        pitchInput = -pitchInput;
-        rollInput = -rollInput;
+        //pitchInput = -pitchInput;
+        //rollInput = -rollInput;
 
         bool useMobile =
             ControlModeManager.Instance != null &&
@@ -343,8 +343,8 @@ public class DroneMotor: NetworkBehaviour
 
             if (rightJoystick != null)
             {
-                pitchInput = rightJoystick.Vertical;
-                rollInput = rightJoystick.Horizontal;
+                pitchInput = -rightJoystick.Vertical;
+                rollInput = -rightJoystick.Horizontal;
             }
         }
         else
@@ -358,12 +358,12 @@ public class DroneMotor: NetworkBehaviour
                 (Input.GetKey(KeyCode.A) ? 1f : 0f);
 
             pitchInput =
-                (Input.GetKey(KeyCode.I) ? 1f : 0f) -
-                (Input.GetKey(KeyCode.K) ? 1f : 0f);
+                (Input.GetKey(KeyCode.K) ? 1f : 0f) -
+                (Input.GetKey(KeyCode.I) ? 1f : 0f);
 
             rollInput =
-                (Input.GetKey(KeyCode.L) ? 1f : 0f) -
-                (Input.GetKey(KeyCode.J) ? 1f : 0f);
+                (Input.GetKey(KeyCode.J) ? 1f : 0f) -
+                (Input.GetKey(KeyCode.L) ? 1f : 0f);
         }
 
         // Continue with your existing physics below.
@@ -410,7 +410,7 @@ public class DroneMotor: NetworkBehaviour
             transform.up.z
         );
 
-        Vector3 horizontalMovement = -horizontalTilt * thrustForce;
+        Vector3 horizontalMovement = horizontalTilt * thrustForce;
 
         rb.AddForce(
             horizontalMovement,

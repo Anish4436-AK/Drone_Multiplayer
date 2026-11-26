@@ -87,6 +87,14 @@ public class SplitScreenManager : MonoBehaviour
 
             Camera cam = cameraSwitch.camera1;
 
+            if (ObstacleCourseManager.Instance != null)
+            {
+                ObstacleCourseManager.Instance.ConfigureCameraForTrainee(
+                    cam,
+                    drone.OwnerClientId
+                );
+            }
+
             // Make absolutely sure the Camera GameObject is active
             cam.gameObject.SetActive(true);
 
@@ -316,7 +324,7 @@ public class SplitScreenManager : MonoBehaviour
 
     private void SetupTelemetryPosition(RectTransform panel,int index,int total)
     {
-        panel.sizeDelta = new Vector2(280f, 130f);
+        panel.sizeDelta = new Vector2(280f, 165f);
         panel.pivot = new Vector2(0f, 1f);
         panel.anchorMin = Vector2.zero;
         panel.anchorMax = Vector2.zero;

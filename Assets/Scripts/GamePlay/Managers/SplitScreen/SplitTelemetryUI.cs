@@ -1,3 +1,4 @@
+
 using TMPro;
 using UnityEngine;
 
@@ -8,6 +9,7 @@ public class SplitTelemetryUI : MonoBehaviour
     [SerializeField] private TMP_Text altitudeText;
     [SerializeField] private TMP_Text speedText;
     [SerializeField] private TMP_Text statusText;
+    [SerializeField] private TMP_Text scoreText;
 
     private DroneTelemetry targetDrone;
     private int droneNumber;
@@ -17,16 +19,36 @@ public class SplitTelemetryUI : MonoBehaviour
         if (targetDrone == null)
             return;
 
-        altitudeText.text =
-            $"Altitude: {targetDrone.Altitude.Value:F1} m";
+        UpdateTelemetry();
+    }
 
-        speedText.text =
-            $"Speed: {targetDrone.Speed.Value:F1} m/s";
+    private void UpdateTelemetry()
+    {
+        if (altitudeText != null)
+        {
+            altitudeText.text =
+                $"Altitude: {targetDrone.Altitude.Value:F1} m";
+        }
 
-        statusText.text =
-            targetDrone.IsArmed()
+        if (speedText != null)
+        {
+            speedText.text =
+                $"Speed: {targetDrone.Speed.Value:F1} m/s";
+        }
+
+        if (statusText != null)
+        {
+            statusText.text = targetDrone.IsArmed()
                 ? "Status: ARMED"
                 : "Status: DISARMED";
+        }
+
+        if (scoreText != null)
+        {
+            scoreText.text =
+                $"Score: {targetDrone.Score.Value} / " +
+                $"{targetDrone.TotalObstacles.Value}";
+        }
     }
 
     public void SetTargetDrone(DroneTelemetry drone, int number)
@@ -34,6 +56,10 @@ public class SplitTelemetryUI : MonoBehaviour
         targetDrone = drone;
         droneNumber = number;
 
-        droneNameText.text = $"Drone {droneNumber}";
+        if (droneNameText != null)
+            droneNameText.text = $"Drone {droneNumber}";
+
+        if (targetDrone != null)
+            UpdateTelemetry();
     }
 }
