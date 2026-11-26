@@ -111,13 +111,24 @@ public class SessionManager : MonoBehaviour
         Debug.Log("Session Started");
     }
 
+
     public void EndSession()
     {
         IsSessionStarted = false;
+
         connectedPlayers.Clear();
 
-        Debug.Log("Session Ended");
+        SelectedDrone = -1;
+
+        // Do not reset IsHost here.
+        // Instructor must remain identified as host
+        // when returning to the Lobby scene.
+
+        OnPlayersChanged?.Invoke();
+
+        Debug.Log("Session Ended - Session data cleared.");
     }
+
 
     public enum Difficulty
     {

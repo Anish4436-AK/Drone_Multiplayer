@@ -6,8 +6,10 @@ public class DroneSelectionManager : MonoBehaviour
     public static DroneSelectionManager Instance { get; private set; }
 
     [Header("Panels")]
-    [SerializeField] private GameObject mainMenuPanel;
-    [SerializeField] private GameObject droneSelectionPanel;
+    [SerializeField] public GameObject mainMenuPanel;
+    [SerializeField] public GameObject droneSelectionPanel;
+    [SerializeField] public GameObject platformSelectionPanel;
+
 
     [Header("Drone Buttons")]
     [SerializeField] private Button drone1Button;
@@ -35,7 +37,9 @@ public class DroneSelectionManager : MonoBehaviour
 
     private void Start()
     {
+
         droneSelectionPanel.SetActive(false);
+        platformSelectionPanel.SetActive(false);
         joinButton.interactable = false;
     }
 
@@ -43,7 +47,7 @@ public class DroneSelectionManager : MonoBehaviour
     public void OpenDroneSelection()
     {
         mainMenuPanel.SetActive(false);
-        droneSelectionPanel.SetActive(true);
+        platformSelectionPanel.SetActive(true);
 
         selectedDrone = -1;
         joinButton.interactable = false;
@@ -72,5 +76,17 @@ public class DroneSelectionManager : MonoBehaviour
         Debug.Log($"Joining Session with Drone {selectedDrone + 1}");
 
         ConnectionManager.Instance.JoinSession(selectedDrone);
+    }
+
+    public void DroneSelectionBack()
+    {
+        droneSelectionPanel.SetActive(false);
+        platformSelectionPanel.SetActive(true);
+    }
+
+    public void PlatformSelectionBack()
+    {
+        platformSelectionPanel.SetActive(false);
+        mainMenuPanel.SetActive(true);
     }
 }

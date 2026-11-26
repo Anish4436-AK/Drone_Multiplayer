@@ -41,12 +41,17 @@ public class DroneMotor: NetworkBehaviour
     [Header("Drone Motor Sound")]
     [SerializeField] private AudioSource motorAudio;
 
+    private Joystick leftJoystick;
+    private Joystick rightJoystick;
 
     [Header("bool")]
     //public bool isArmed = false;
     public NetworkVariable<bool> isArmed = new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
     public bool canArm = false;
+
+    public bool IsArmed => isArmed.Value;
+
 
     private void Awake()
     {
@@ -55,7 +60,11 @@ public class DroneMotor: NetworkBehaviour
 
     private void Update()
     {
-
+        if (IsOwner && (leftJoystick == null || rightJoystick == null))
+        {
+            FindMobileJoysticks();
+        }
+        
         propellers();
 
         //if (!IsOwner) return;
@@ -98,7 +107,25 @@ public class DroneMotor: NetworkBehaviour
             ResetDroneRotation();
         }
     }
-    
+
+    public void ToggleArmDisarm()
+    {
+        if (!IsOwner)
+            return;
+
+        isArmed.Value = !isArmed.Value;
+    }
+
+    private void FindMobileJoysticks()
+    {
+        if (MobileJoystickProvider.Instance == null)
+            return;
+
+        leftJoystick = MobileJoystickProvider.Instance.LeftJoystick;
+        rightJoystick = MobileJoystickProvider.Instance.RightJoystick;
+    }
+
+
     void DroneArm()
     {
         if (canArm && Input.GetKeyDown(KeyCode.Q))
@@ -168,84 +195,10 @@ public class DroneMotor: NetworkBehaviour
         UpdateMotorSound(newValue);
     }
 
-    /*  void Dynamics()
-      {
-          //Thrust
-          if (Input.GetKey(KeyCode.W))
-          {
-              rb.AddForce(transform.up * thrustForce);
-              //Debug.Log("up");
-          }
 
-          if (Input.GetKey(KeyCode.S))
-          {
-              rb.AddForce(-transform.up * thrustForce);
-              //Debug.Log("Down");
-          }
-
-          //Yaw
-          if (Input.GetKey(KeyCode.A))
-          {
-              rb.AddTorque(-Vector3.up * yawForce);
-              //Debug.Log("Yaw Left");
-          }
-
-          if (Input.GetKey(KeyCode.D))
-          {
-              rb.AddTorque(Vector3.up * yawForce);
-              //Debug.Log("Yaw Right");
-          }
-
-          //Pitch
-          if (Input.GetKey(KeyCode.I))
-          {
-              rb.AddTorque(transform.right * pitchForce);
-              //Debug.Log("Forward");
-          }
-
-          if (Input.GetKey(KeyCode.K))
-          {
-              rb.AddTorque(-transform.right * pitchForce);
-              //Debug.Log("Backwards");
-          }
-
-          //Roll
-          if (Input.GetKey(KeyCode.J))
-          {
-              rb.AddTorque(transform.forward * rollForce);
-              //Debug.Log("Left");
-          }
-
-          if (Input.GetKey(KeyCode.L))
-          {
-              rb.AddTorque(-transform.forward * rollForce);
-              //Debug.Log("Right");           
-          }
-      }
-
-      void ClampRotation()
-      {
-          Vector3 rotation = transform.localEulerAngles;
-
-          // Convert angles from 0-360 to -180 to 180
-          float pitch = rotation.x;
-          float roll = rotation.z;
-
-          if (pitch > 180) pitch -= 360;
-          if (roll > 180) roll -= 360;
-
-          // Clamp values
-         pitch = Mathf.Clamp(pitch, -maxPitch, maxPitch);
-
-         roll = Mathf.Clamp(roll, -maxRoll, maxRoll);
-
-          // Apply clamped rotation
-          transform.localEulerAngles = new Vector3(pitch, rotation.y, roll);
-      }*/
-
-    void Dynamics()
-    {
-        // =====================================================
+    /*void Dynamics()
+   {
+       // =====================================================
         // ALTITUDE
         // =====================================================
 
@@ -362,69 +315,178 @@ public class DroneMotor: NetworkBehaviour
         // =====================================================
 
         StabilizeDrone();
+    }*/
+
+
+    void Dynamics()
+    {
+        float verticalInput = 0f;
+        float yawInput = 0f;
+        float pitchInput = 0f;
+        float rollInput = 0f;
+
+        pitchInput = -pitchInput;
+        rollInput = -rollInput;
+
+        bool useMobile =
+            ControlModeManager.Instance != null &&
+            ControlModeManager.Instance.SelectedMode
+                == DroneControlMode.Mobile;
+
+        if (useMobile)
+        {
+            if (leftJoystick != null)
+            {
+                verticalInput = leftJoystick.Vertical;
+                yawInput = leftJoystick.Horizontal;
+            }
+
+            if (rightJoystick != null)
+            {
+                pitchInput = rightJoystick.Vertical;
+                rollInput = rightJoystick.Horizontal;
+            }
+        }
+        else
+        {
+            verticalInput =
+                (Input.GetKey(KeyCode.W) ? 1f : 0f) -
+                (Input.GetKey(KeyCode.S) ? 1f : 0f);
+
+            yawInput =
+                (Input.GetKey(KeyCode.D) ? 1f : 0f) -
+                (Input.GetKey(KeyCode.A) ? 1f : 0f);
+
+            pitchInput =
+                (Input.GetKey(KeyCode.I) ? 1f : 0f) -
+                (Input.GetKey(KeyCode.K) ? 1f : 0f);
+
+            rollInput =
+                (Input.GetKey(KeyCode.L) ? 1f : 0f) -
+                (Input.GetKey(KeyCode.J) ? 1f : 0f);
+        }
+
+        // Continue with your existing physics below.
+        // Use verticalInput for altitude.
+        // Use yawInput for yaw torque.
+        // Use pitchInput for pitch torque.
+        // Use rollInput for roll torque.
+        // Altitude
+        rb.AddForce(
+            Vector3.up * -Physics.gravity.y,
+            ForceMode.Acceleration
+        );
+
+        if (Mathf.Abs(verticalInput) > 0.01f)
+        {
+            rb.AddForce(
+                Vector3.up * verticalInput * thrustForce,
+                ForceMode.Acceleration
+            );
+        }
+
+        // Yaw
+        rb.AddRelativeTorque(
+            Vector3.up * yawInput * yawForce,
+            ForceMode.Acceleration
+        );
+
+        // Pitch — preserves your current I/K direction
+        rb.AddRelativeTorque(
+            Vector3.left * pitchInput * pitchForce,
+            ForceMode.Acceleration
+        );
+
+        // Roll — preserves your current J/L direction
+        rb.AddRelativeTorque(
+            Vector3.forward * rollInput * rollForce,
+            ForceMode.Acceleration
+        );
+
+        // Horizontal movement from drone tilt
+        Vector3 horizontalTilt = new Vector3(
+            transform.up.x,
+            0f,
+            transform.up.z
+        );
+
+        Vector3 horizontalMovement = -horizontalTilt * thrustForce;
+
+        rb.AddForce(
+            horizontalMovement,
+            ForceMode.Acceleration
+        );
+
+        StabilizeDrone();
+
+        Debug.Log(
+        $"Vertical: {verticalInput:F2} | " +
+        $"Yaw: {yawInput:F2} | " +
+        $"Pitch: {pitchInput:F2} | " +
+        $"Roll: {rollInput:F2}");
     }
 
     void StabilizeDrone()
     {
-        // Direction needed to bring drone's UP
-        // back toward world UP.
-        Vector3 tiltError =
-            Vector3.Cross(
-                transform.up,
-                Vector3.up
-            );
+       // Direction needed to bring drone's UP
+       // back toward world UP.
+       Vector3 tiltError =
+           Vector3.Cross(
+               transform.up,
+               Vector3.up
+           );
 
-        // Angular velocity in local drone space
-        Vector3 localAngularVelocity =
-            transform.InverseTransformDirection(
-                rb.angularVelocity
-            );
+       // Angular velocity in local drone space
+       Vector3 localAngularVelocity =
+           transform.InverseTransformDirection(
+               rb.angularVelocity
+           );
 
-        // Do not stabilize yaw.
-        localAngularVelocity.y = 0f;
+       // Do not stabilize yaw.
+       localAngularVelocity.y = 0f;
 
-        Vector3 worldAngularVelocity =
-            transform.TransformDirection(
-                localAngularVelocity
-            );
+       Vector3 worldAngularVelocity =
+           transform.TransformDirection(
+               localAngularVelocity
+           );
 
-        // PD stabilization
-        Vector3 stabilizationTorque =
-            (tiltError * stabilizationStrength)
-            - (worldAngularVelocity * stabilizationDamping);
+       // PD stabilization
+       Vector3 stabilizationTorque =
+           (tiltError * stabilizationStrength)
+           - (worldAngularVelocity * stabilizationDamping);
 
-        stabilizationTorque =
-            Vector3.ClampMagnitude(
-                stabilizationTorque,
-                maxStabilizationTorque
-            );
+       stabilizationTorque =
+           Vector3.ClampMagnitude(
+               stabilizationTorque,
+               maxStabilizationTorque
+           );
 
-        rb.AddTorque(
-            stabilizationTorque,
-            ForceMode.Acceleration
-        );
+       rb.AddTorque(
+           stabilizationTorque,
+           ForceMode.Acceleration
+       );
     }
 
-    void ClampRotation()
-    {
-        Vector3 rotation = rb.rotation.eulerAngles;
+   void ClampRotation()
+   {
+       Vector3 rotation = rb.rotation.eulerAngles;
 
-        float pitch = rotation.x;
-        float yaw = rotation.y;
-        float roll = rotation.z;
+       float pitch = rotation.x;
+       float yaw = rotation.y;
+       float roll = rotation.z;
 
-        if (pitch > 180f)
-            pitch -= 360f;
+       if (pitch > 180f)
+           pitch -= 360f;
 
-        if (roll > 180f)
-            roll -= 360f;
+       if (roll > 180f)
+           roll -= 360f;
 
-        pitch = Mathf.Clamp(pitch,-maxPitch,maxPitch);
+       pitch = Mathf.Clamp(pitch,-maxPitch,maxPitch);
 
-        roll = Mathf.Clamp(roll,-maxRoll,maxRoll);
+       roll = Mathf.Clamp(roll,-maxRoll,maxRoll);
 
-        rb.MoveRotation(Quaternion.Euler(pitch,yaw,roll));
-    }
+       rb.MoveRotation(Quaternion.Euler(pitch,yaw,roll));
+   }
 
     /*void StabilizeDrone()
     {
@@ -479,15 +541,15 @@ public class DroneMotor: NetworkBehaviour
         }
     }*/
 
+
     private void ClampPitchAndRoll()
     {
-        // Get current rotation relative to the drone's starting orientation.
         Vector3 localAngles = transform.localEulerAngles;
 
         float pitch = localAngles.x;
         float roll = localAngles.z;
 
-        // Convert Unity's 0–360 angles into -180 to 180.
+        // Convert angles to -180 to 180
         if (pitch > 180f) pitch -= 360f;
         if (roll > 180f) roll -= 360f;
 
@@ -497,26 +559,54 @@ public class DroneMotor: NetworkBehaviour
         float pitchTorque = 0f;
         float rollTorque = 0f;
 
-        // Pitch limit
-        if (Mathf.Abs(pitch) > maxPitchAngle)
+        // Begin soft correction before reaching maximum angle
+        float pitchStart = maxPitchAngle * 0.65f;
+        float rollStart = maxRollAngle * 0.65f;
+
+        // Smooth pitch correction
+        float pitchAmount = Mathf.InverseLerp(
+            pitchStart,
+            maxPitchAngle,
+            Mathf.Abs(pitch)
+        );
+
+        pitchAmount = Mathf.SmoothStep(0f, 1f, pitchAmount);
+
+        if (pitchAmount > 0f)
         {
-            float excess = Mathf.Abs(pitch) - maxPitchAngle;
+            float excess = Mathf.Max(
+                0f,
+                Mathf.Abs(pitch) - pitchStart
+            );
 
-            pitchTorque = -Mathf.Sign(pitch) *
-                          (excess * limitStrength);
+            pitchTorque =
+                -Mathf.Sign(pitch) * excess * limitStrength
+                - localAngularVelocity.x * limitDamping;
 
-            pitchTorque -= localAngularVelocity.x * limitDamping;
+            pitchTorque *= pitchAmount;
         }
 
-        // Roll limit
-        if (Mathf.Abs(roll) > maxRollAngle)
+        // Smooth roll correction
+        float rollAmount = Mathf.InverseLerp(
+            rollStart,
+            maxRollAngle,
+            Mathf.Abs(roll)
+        );
+
+        rollAmount = Mathf.SmoothStep(0f, 1f, rollAmount);
+
+        if (rollAmount > 0f)
         {
-            float excess = Mathf.Abs(roll) - maxRollAngle;
+            float excess = Mathf.Max(
+                0f,
+                Mathf.Abs(roll) - rollStart
+            );
 
-            rollTorque = -Mathf.Sign(roll) *
-                         (excess * limitStrength);
+            rollTorque =
+                -Mathf.Sign(roll) * excess * limitStrength
+                - localAngularVelocity.z * limitDamping;
 
-            rollTorque -= localAngularVelocity.z * limitDamping;
+            rollTorque *= rollAmount;
         }
 
         rb.AddRelativeTorque(
@@ -524,6 +614,7 @@ public class DroneMotor: NetworkBehaviour
             ForceMode.Acceleration
         );
     }
+
     void ResetDroneRotation()
     {
         PlayerDrone.transform.rotation = Quaternion.Euler(0, 0, 0);  

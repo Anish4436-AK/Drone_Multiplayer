@@ -3,7 +3,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using Unity.Netcode;
-using UnityEngine.SceneManagement; 
+using UnityEngine.SceneManagement;
+using Unity.VisualScripting;
 
 public class LobbyManager : MonoBehaviour
 {
@@ -23,24 +24,36 @@ public class LobbyManager : MonoBehaviour
     [Header("Terrains")]
     [SerializeField] private Button coastalButton;
     [SerializeField] private Button desertButton;
-        
-    [SerializeField] private GameObject InstructorPanel;
+
+    [Header("Panels")]
+    [SerializeField] public GameObject InstructorCreatePanel;
+    [SerializeField] public GameObject InstructorStartPanel;
     [SerializeField] private GameObject TraineePanel;
 
     private SessionManager.Difficulty selectedDifficulty = SessionManager.Difficulty.Easy;
     private SessionManager.Terrain selectedTerrain = SessionManager.Terrain.Coastal;
+
+    public static LobbyManager Instance { get; private set; }
+
+    private void Awake()
+    {
+        Instance = this;
+        Debug.Log("LobbyManager initialized successfully.");
+    }
+
     private void Start()
     {
         if (SessionManager.Instance.IsHost)
         {
-            InstructorPanel.gameObject.SetActive(true);
+            InstructorCreatePanel.gameObject.SetActive(true);
+            //InstructorStartPanel.gameObject.SetActive(false);
             TraineePanel.gameObject.SetActive(false);
             RefreshLobby();
         }
         else
         {
             TraineePanel.gameObject.SetActive(true);
-            InstructorPanel.gameObject.SetActive(false);
+            InstructorCreatePanel.gameObject.SetActive(false);
         }
         // Default values
         s1InputField.text = SessionManager.Instance.S1ObstacleCount.ToString();
@@ -57,6 +70,20 @@ public class LobbyManager : MonoBehaviour
 
     }
 
+    //public void OnCreateSessionClicked()
+    //{
+    //    if (MainMenuUI.Instance.createSession == false)
+    //    {
+    //        InstructorCreatePanel.gameObject.SetActive(false);
+    //        InstructorStartPanel.gameObject.SetActive(true);
+    //    }
+    //}
+
+    public void OnStartSessionBackClick()
+    {
+        InstructorStartPanel.SetActive(false);
+        InstructorCreatePanel.SetActive(true);
+    }
     public void RefreshLobby()
     {
         if (!SessionManager.Instance.IsHost)
@@ -76,7 +103,10 @@ public class LobbyManager : MonoBehaviour
     }
     private void OnEnable()
     {
-        SessionManager.Instance.OnPlayersChanged += RefreshLobby;
+        if (SessionManager.Instance != null)
+        {
+            SessionManager.Instance.OnPlayersChanged += RefreshLobby;
+        }
     }
 
     private void OnDisable()
@@ -125,5 +155,11 @@ public class LobbyManager : MonoBehaviour
         {
             NetworkManager.Singleton.SceneManager.LoadScene("Desert", LoadSceneMode.Single);
         }
+    }
+
+    public void CreatePanelBack()
+    {
+        InstructorCreatePanel.SetActive(true);
+        InstructorStartPanel.SetActive(false);
     }
 }

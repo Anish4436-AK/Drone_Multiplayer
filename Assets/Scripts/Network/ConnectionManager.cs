@@ -12,6 +12,7 @@ public class ConnectionManager : MonoBehaviour
     private int pendingSelectedDrone = -1;
     private bool callbacksRegistered = false;
     private bool waitingForHost = false;
+    private bool hasJoinedSession = false;
 
     private void Awake()
     {
@@ -66,12 +67,21 @@ public class ConnectionManager : MonoBehaviour
             return;
         }
 
-        SessionManager.Instance.SetHost(true);
 
         if (LANDiscovery.Instance != null)
             LANDiscovery.Instance.StartHostDiscovery();
 
+        LobbyManager.Instance.InstructorCreatePanel.SetActive(false);
+        LobbyManager.Instance.InstructorStartPanel.SetActive(true);
+
+    }
+    public void OnInstructorClick()
+    {
+        
+        SessionManager.Instance.SetHost(true);
         SceneManager.LoadScene("Lobby");
+
+
     }
 
     // =========================================================
@@ -86,6 +96,8 @@ public class ConnectionManager : MonoBehaviour
         // Store the selection so it survives until
         // LAN discovery finds the Host.
         pendingSelectedDrone = selectedDrone;
+        hasJoinedSession = false;
+
 
         // Make sure the selection is valid.
         if (pendingSelectedDrone < 0)
@@ -204,11 +216,11 @@ public class ConnectionManager : MonoBehaviour
         Debug.Log("Network Callbacks Registered");
     }
 
+
     private void OnClientConnected(ulong clientId)
     {
         Debug.Log($"Client Connected : {clientId}");
 
-        // Only the Host registers itself as Instructor here.
         if (NetworkManager.Singleton.IsHost &&
             clientId == NetworkManager.Singleton.LocalClientId)
         {
@@ -217,16 +229,75 @@ public class ConnectionManager : MonoBehaviour
                 PlayerRole.Instructor,
                 -1);
         }
+
+        if (!NetworkManager.Singleton.IsHost &&
+            clientId == NetworkManager.Singleton.LocalClientId)
+        {
+            hasJoinedSession = true;
+
+            Debug.Log("Trainee successfully joined the session.");
+        }
     }
+
+
 
     private void OnClientDisconnected(ulong clientId)
     {
-        Debug.Log(
-            $"Client Disconnected : {clientId}");
+        Debug.Log($"Client Disconnected: {clientId}");
 
-        SessionManager.Instance.RemovePlayer(
-            clientId);
+        if (SessionManager.Instance != null)
+        {
+            SessionManager.Instance.RemovePlayer(clientId);
+        }
+
+        if (NetworkManager.Singleton == null)
+            return;
+
+        bool isLocalClient =
+            clientId == NetworkManager.Singleton.LocalClientId;
+
+        bool isHost = NetworkManager.Singleton.IsHost;
+
+        // Only a trainee who successfully joined
+        // should return to Drone Selection.
+        if (!isHost && isLocalClient && hasJoinedSession)
+        {
+            hasJoinedSession = false;
+
+            Debug.Log("Instructor ended the session.");
+
+            SessionManager.Instance.EndSession();
+
+            SceneManager.LoadScene("Main Menu");
+        }
     }
+
+    public void EndSessionAndReturn()
+    {
+        if (NetworkManager.Singleton == null)
+            return;
+
+        if (!NetworkManager.Singleton.IsHost)
+        {
+            Debug.LogWarning(
+                "Only the instructor can end the session."
+            );
+            return;
+        }
+
+        Debug.Log("Instructor is ending the session.");
+
+        // Shut down the host.
+        // All connected trainees will be disconnected.
+        NetworkManager.Singleton.Shutdown();
+
+        // Clear session data but preserve IsHost.
+        SessionManager.Instance.EndSession();
+
+        // Return instructor to Lobby.
+        SceneManager.LoadScene("Lobby");
+    }
+
 
     private void OnDestroy()
     {
